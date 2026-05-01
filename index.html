@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KINETIX - Premium Footwear</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Montserrat:wght@900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #000000;
+            --white: #ffffff;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-hover: rgba(255, 255, 255, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--white);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden; /* Permite scroll vertical */
+            width: 100vw;
+        }
+
+        /* --- Contenedor del Hero --- */
+        .hero-section {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            perspective: 2000px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* --- Pantalla de Carga --- */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: var(--bg-dark); z-index: 9999;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.8s ease-in-out, visibility 0.8s ease-in-out;
+        }
+        .loader-content { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; width: 80%; max-width: 500px; }
+        .loader-video { width: 100%; max-width: 300px; mix-blend-mode: screen; border-radius: 15px; }
+        .loader-brand {
+            font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: 2.5rem; letter-spacing: 8px;
+            color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, 0.5); text-shadow: 0 0 15px rgba(255,255,255,0.3); margin-top: -20px;
+        }
+        .track-container { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; margin-top: 1rem; }
+        .track { position: relative; width: 100%; height: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 2px; }
+        .finish-line { position: absolute; right: 0; top: -4px; width: 6px; height: 12px; background: repeating-linear-gradient(to bottom, #fff, #fff 3px, #000 3px, #000 6px); z-index: 2; }
+        .runner-progress { position: absolute; top: 0; left: 0; height: 100%; width: 0%; background: #fff; box-shadow: 0 0 15px #fff; border-radius: 2px; transition: width 0.05s linear; }
+        .distance-counter { font-family: 'Inter', sans-serif; font-size: 1.2rem; font-weight: 600; color: #fff; letter-spacing: 2px; }
+
+        /* --- Canvas Partículas --- */
+        #particle-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+        /* --- UI Header --- */
+        header { position: relative; z-index: 20; display: flex; justify-content: space-between; align-items: center; padding: 2.5rem 4rem; opacity: 0; }
+        body.loaded header { animation: fadeInDown 1s ease forwards; }
+        .nav-left { display: flex; gap: 1.5rem; }
+        .btn { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--white); padding: 0.7rem 1.8rem; border-radius: 50px; font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 400; letter-spacing: 1.5px; cursor: pointer; backdrop-filter: blur(12px); transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1); }
+        .btn:hover { background: var(--glass-hover); border-color: rgba(255, 255, 255, 0.3); transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+        .btn-primary { background: var(--white); color: var(--bg-dark); font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+        .btn-primary:hover { background: #e0e0e0; transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 30px rgba(255,255,255,0.2); }
+
+        /* --- Contenido Principal --- */
+        main { flex: 1; display: flex; justify-content: center; align-items: center; position: relative; z-index: 10; }
+        .bg-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Montserrat', sans-serif; font-size: clamp(6rem, 16vw, 18rem); font-weight: 900; color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, 0.1); text-shadow: 0 0 20px rgba(255, 255, 255, 0.2), 0 0 50px rgba(255, 255, 255, 0.4), 0 0 100px rgba(255, 255, 255, 0.2); letter-spacing: 1rem; z-index: 2; pointer-events: none; user-select: none; opacity: 0; }
+        body.loaded .bg-text { animation: fadeInGlow 2s ease forwards 0.5s; }
+        .shoe-container { position: relative; z-index: 5; width: 55%; max-width: 800px; transform-style: preserve-3d; opacity: 0; }
+        body.loaded .shoe-container { animation: floatUp 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards 0.2s; }
+        .shoe-img { width: 100%; display: block; filter: drop-shadow(0 40px 50px rgba(0,0,0,0.9)) drop-shadow(0 -10px 20px rgba(255,255,255,0.05)); transform: translateZ(80px); transition: transform 0.1s; }
+
+        /* --- Texto Inferior --- */
+        .bottom-pill { position: absolute; bottom: -5%; left: 50%; transform: translateX(-50%) translateZ(120px); background: rgba(10, 10, 10, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); backdrop-filter: blur(15px); padding: 1rem 2.5rem; border-radius: 50px; font-size: 1.1rem; font-weight: 300; color: #cccccc; letter-spacing: 1px; box-shadow: 0 15px 35px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.05); white-space: nowrap; display: flex; align-items: center; gap: 0.5rem; }
+        .bottom-pill .highlight { font-weight: 600; color: #ffffff; text-shadow: 0 0 15px rgba(255,255,255,0.8); }
+
+        /* --- Hotspots --- */
+        .hotspot { position: absolute; transform: translateZ(100px); z-index: 10; }
+        .hotspot-ring { width: 24px; height: 24px; background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255, 255, 255, 0.8); border-radius: 50%; cursor: pointer; position: relative; display: flex; justify-content: center; align-items: center; transition: all 0.3s ease; box-shadow: 0 0 15px rgba(255,255,255,0.5); }
+        .hotspot-ring::after { content: ''; width: 8px; height: 8px; background: #fff; border-radius: 50%; box-shadow: 0 0 10px #fff; }
+        .hotspot-ring::before { content: ''; position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+        .hotspot-ring:hover { transform: scale(1.2); background: rgba(255,255,255,0.4); }
+        .tooltip { position: absolute; bottom: calc(100% + 15px); left: 50%; transform: translateX(-50%) translateY(10px); background: rgba(20, 20, 20, 0.8); border: 1px solid rgba(255, 255, 255, 0.2); padding: 0.6rem 1.2rem; border-radius: 8px; font-size: 0.85rem; color: #fff; backdrop-filter: blur(10px); white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .hotspot:hover .tooltip { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+        .hs-1 { top: 30%; left: 35%; }
+        .hs-2 { top: 75%; left: 45%; }
+        .hs-3 { top: 65%; left: 78%; }
+
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInGlow { from { opacity: 0; text-shadow: 0 0 0 rgba(255,255,255,0); } to { opacity: 1; text-shadow: 0 0 20px rgba(255,255,255,0.2), 0 0 50px rgba(255,255,255,0.4), 0 0 100px rgba(255,255,255,0.2); } }
+        @keyframes floatUp { from { opacity: 0; transform: translateY(50px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes ping { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+
+        /* --- SECCIÓN CARACTERÍSTICAS DEL PRODUCTO --- */
+        .features-section {
+            background-color: #000000;
+            width: 100vw;
+            padding: 10vh 5vw;
+            position: relative;
+            z-index: 10;
+        }
+        .features-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 3rem;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .features-title {
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 700;
+            max-width: 50%;
+        }
+        .features-subtitle {
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            font-size: 1.1rem;
+            text-align: right;
+            max-width: 40%;
+        }
+        .product-container {
+            position: relative;
+            max-width: 1400px;
+            margin: 0 auto;
+            border-radius: 30px;
+            overflow: hidden;
+            background-image: url('file:///C:/Users/usuario/Downloads/zapatos/mejor_cambialo_a_izquierda,_y_202605011723.jpeg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            min-height: 600px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 3rem;
+        }
+        .features-box {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+        .feature-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 1rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .feature-row:last-of-type {
+            border-bottom: none;
+            margin-bottom: 1.5rem;
+        }
+        .feature-label {
+            color: #E0E0E0;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        .feature-value {
+            color: #E0E0E0;
+            font-weight: 400;
+            font-size: 1rem;
+            text-align: right;
+            max-width: 60%;
+        }
+        .btn-buy {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+        .btn-buy:hover {
+            background-color: #333333;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        @media (max-width: 900px) {
+            .features-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            .features-title, .features-subtitle {
+                max-width: 100%;
+                text-align: left;
+            }
+            .product-container {
+                padding: 1.5rem;
+                min-height: 500px;
+                align-items: flex-end;
+            }
+            .features-box {
+                max-width: 100%;
+            }
+        }
+
+        /* --- SECCIÓN GALERÍA COLLAGE --- */
+        .gallery-section {
+            position: relative; z-index: 10; width: 100vw; min-height: 120vh; padding: 10vh 5vw; display: flex; justify-content: center; align-items: center;
+            background: linear-gradient(180deg, transparent, rgba(0,0,0,0.8) 10%, var(--bg-dark));
+        }
+        .collage-container { position: relative; width: 100%; max-width: 1400px; height: 1000px; }
+        .collage-item { position: absolute; transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); filter: drop-shadow(0 15px 30px rgba(0,0,0,0.8)); cursor: pointer; z-index: 5; }
+        .collage-item img { display: block; width: 100%; height: auto; border: 8px solid #E0E0E0; border-radius: 2px 12px 3px 8px; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+        .collage-item:hover { transform: scale(1.15) rotate(0deg) !important; z-index: 99 !important; filter: drop-shadow(0 25px 50px rgba(0,0,0,1)); }
+        .floating-word { position: absolute; font-family: 'Montserrat', sans-serif; font-weight: 900; font-size: clamp(3rem, 6vw, 6rem); color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,0.2); z-index: 2; pointer-events: none; text-shadow: 0 0 20px rgba(255,255,255,0.05); }
+
+        @media (max-width: 900px) {
+            .collage-container { height: auto; display: flex; flex-direction: column; align-items: center; gap: 3rem; }
+            .collage-item { position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; width: 90% !important; transform: rotate(0deg) !important; }
+            .floating-word { position: relative; top: auto !important; left: auto !important; margin: 2rem 0; transform: none !important; }
+        }
+        /* --- SECCIÓN PULSE (COMUNIDAD) --- */
+        .pulse-section {
+            position: relative;
+            width: 100vw;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 10vh 5vw;
+            overflow: hidden;
+            z-index: 10;
+        }
+        .pulse-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -2;
+        }
+        .pulse-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            z-index: -1;
+        }
+        .pulse-header {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 2rem;
+            z-index: 2;
+        }
+        .pulse-hero {
+            text-align: center;
+            font-family: 'Montserrat', 'Inter', sans-serif;
+            font-weight: 900;
+            font-size: clamp(4rem, 8vw, 10rem);
+            line-height: 1.1;
+            color: #FFFFFF;
+            margin-bottom: 5rem;
+            z-index: 2;
+        }
+        .pulse-hero i {
+            font-style: italic;
+        }
+        .pulse-widgets {
+            display: flex;
+            justify-content: space-between;
+            gap: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+            z-index: 2;
+        }
+        .glass-widget {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 2.5rem;
+            color: #FFFFFF;
+        }
+        .widget-title {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 2rem;
+            opacity: 0.9;
+        }
+        
+        /* Widget Izquierdo: Mapa */
+        .map-container {
+            position: relative;
+            height: 150px;
+            margin-bottom: 2rem;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><path d="M100 100 Q 300 50 500 200 T 900 100 M 200 300 Q 400 450 600 250 T 800 350 M 50 250 Q 250 400 450 150 T 850 250"/></svg>');
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        .glow-dot {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #fff;
+            border-radius: 50%;
+            animation: pulseGlow 2s infinite;
+        }
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.7); transform: scale(1); }
+            70% { box-shadow: 0 0 0 10px rgba(255,255,255,0); transform: scale(1.2); }
+            100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); transform: scale(1); }
+        }
+        .stat-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 1rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+        }
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+        .stat-label { opacity: 0.8; }
+        .stat-value { font-weight: 700; }
+
+        /* Widget Derecho: Avatares y Progreso */
+        .avatar-group {
+            display: flex;
+            margin-bottom: 2rem;
+        }
+        .avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.5);
+            background: #333;
+            margin-left: -15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .avatar:first-child { margin-left: 0; }
+        .progress-label {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 0.5rem;
+        }
+        .progress-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+            margin-bottom: 3rem;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            width: 85%;
+            background: #FFFFFF;
+            border-radius: 4px;
+        }
+        .btn-sync {
+            width: 100%;
+            padding: 1.2rem;
+            background: #FFFFFF;
+            color: #000000;
+            border: none;
+            border-radius: 30px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 800;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        .btn-sync:hover {
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 900px) {
+            .pulse-widgets {
+                flex-direction: column;
+            }
+            .pulse-hero { margin-bottom: 3rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Pantalla de Carga -->
+    <div id="loader">
+        <div class="loader-content">
+            <video class="loader-video" autoplay muted playsinline loop>
+                <source src="../Running_shoe_logo_animation_202605011423.mp4" type="video/mp4">
+            </video>
+            <h1 class="loader-brand">KINETIX</h1>
+            <div class="track-container">
+                <div class="track"><div class="runner-progress" id="runner-progress"></div><div class="finish-line"></div></div>
+                <div class="distance-counter" id="distance-counter">0 km</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canvas de Partículas -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Contenedor del Hero que ocupa toda la primera pantalla -->
+    <div class="hero-section">
+        <header>
+            <div class="nav-left">
+                <button class="btn">MENÚ</button>
+                <button class="btn">SOBRE NOSOTROS</button>
+                <button class="btn">CONTACTO</button>
+            </div>
+            <div class="nav-right">
+                <button class="btn btn-primary">
+                    COMPRA AHORA
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                </button>
+            </div>
+        </header>
+
+        <main id="scene">
+            <h1 class="bg-text">KINETIX</h1>
+            <div class="shoe-container" id="shoe">
+                <img src="../shoe.png" alt="KINETIX Running Shoe" class="shoe-img" onerror="this.src='../Diseño%20sin%20título.png'">
+                <div class="hotspot hs-1"><div class="hotspot-ring"></div><div class="tooltip">Malla Transpirable Aero-mesh</div></div>
+                <div class="hotspot hs-2"><div class="hotspot-ring"></div><div class="tooltip">Placa de Fibra de Carbono</div></div>
+                <div class="hotspot hs-3"><div class="hotspot-ring"></div><div class="tooltip">Espuma de Retorno Energético</div></div>
+                <div class="bottom-pill">
+                    Rompe tus límites con cada paso. <span class="highlight">GRAVITY ZERO.</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- SECCIÓN CARACTERÍSTICAS DEL PRODUCTO -->
+    <section class="features-section">
+        <div class="features-header">
+            <h2 class="features-title">Lo Que Hace Excepcionales a Nuestras Zapatillas</h2>
+            <p class="features-subtitle">Explora las características clave que definen la comodidad, el estilo y el rendimiento en cada paso.</p>
+        </div>
+        
+        <div class="product-container">
+            <div class="features-box">
+                <div class="feature-row">
+                    <span class="feature-label">Material</span>
+                    <span class="feature-value">Malla Transpirable Premium y Sintético</span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-label">Tecnología de Suela</span>
+                    <span class="feature-value">Espuma EVA Rosa Ultra-Amortiguadora</span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-label">Peso</span>
+                    <span class="feature-value">Aprox. 250g (por zapatilla)</span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-label">Soporte de Arco</span>
+                    <span class="feature-value">Neutro, Estabilidad Mejorada</span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-label">Código de Estilo</span>
+                    <span class="feature-value">#W-PNK-SNKR-01</span>
+                </div>
+                
+                <button class="btn-buy">
+                    COMPRAR AHORA
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN GALERÍA COLLAGE -->
+    <section class="gallery-section" id="gallery">
+        <div class="collage-container">
+            <!-- Absolute paths required! -->
+            <div class="collage-item" style="top: 5%; left: 10%; width: 28%; transform: rotate(-3deg); z-index: 10;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Corredora_en_playa_arena_negra_202605011603.jpeg" alt="Corredora en playa">
+            </div>
+            <div class="collage-item" style="top: 0%; left: 38%; width: 32%; transform: rotate(2deg); z-index: 12;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Athlete_jumping_over_crack_202605011546.jpeg" alt="Atleta saltando grieta">
+            </div>
+            <div class="collage-item" style="top: 8%; right: 10%; width: 28%; transform: rotate(-2deg); z-index: 11;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Model_jumping_with_KINETIX_shoes_202605011555.jpeg" alt="Modelo saltando">
+            </div>
+            <div class="collage-item" style="top: 35%; left: 5%; width: 26%; transform: rotate(3deg); z-index: 15;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Runner_in_foggy_redwood_forest_202605011607.jpeg" alt="Corredor bosque">
+            </div>
+            <div class="collage-item" style="top: 25%; left: 30%; width: 30%; transform: rotate(-1deg); z-index: 16;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Corredor_cruzando_paso_de_cebra_202605011605.jpeg" alt="Corredor cruzando calle">
+            </div>
+            <div class="collage-item" style="top: 38%; right: 5%; width: 30%; transform: rotate(1deg); z-index: 14;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/descarga_(3).jpg_202605011601.jpeg" alt="Zapatillas">
+            </div>
+            <div class="collage-item" style="top: 60%; left: 15%; width: 30%; transform: rotate(-2deg); z-index: 18;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Pies_velocista_en_bloques_salida_202605011552.jpeg" alt="Pies velocista">
+            </div>
+            <div class="collage-item" style="top: 55%; left: 42%; width: 28%; transform: rotate(2deg); z-index: 17;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Person_walking_on_glass_walkway_202605011558.jpeg" alt="Pasarela cristal">
+            </div>
+            <div class="collage-item" style="top: 65%; right: 15%; width: 26%; transform: rotate(-3deg); z-index: 19;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Runner's_shoes_hitting_wet_asphalt_202605011545.jpeg" alt="Asfalto mojado">
+            </div>
+            <div class="collage-item" style="top: 45%; left: 55%; width: 24%; transform: rotate(4deg); z-index: 20;">
+                <img src="file:///C:/Users/usuario/Downloads/zapatos/Woman_wearing_KINETIX_Gravity_Zero_202605011552.jpeg" alt="Mujer Kinetix">
+            </div>
+        </div>
+    </section>
+
+    <!-- SECCIÓN PULSE (COMUNIDAD) -->
+    <section class="pulse-section">
+        <video class="pulse-video" autoplay loop muted playsinline>
+            <source src="file:///C:/Users/usuario/Downloads/zapatos/Cinematic_8-second_commercial-style_video_of_202605011736.mp4" type="video/mp4">
+        </video>
+        <div class="pulse-overlay"></div>
+        
+        <div class="pulse-header">
+            <!-- Iconos sociales o botones como en el hero original -->
+            <button class="btn" style="background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); color: white; border: 1px solid rgba(255,255,255,0.3);">Get free</button>
+        </div>
+
+        <h2 class="pulse-hero">conecta / <i>tu pulso</i></h2>
+        
+        <div class="pulse-widgets">
+            <!-- Widget Izquierdo -->
+            <div class="glass-widget">
+                <h3 class="widget-title">SITUACIÓN GLOBAL (ÚLTIMAS 24H)</h3>
+                <div class="map-container">
+                    <div class="glow-dot" style="top: 40%; left: 20%;"></div>
+                    <div class="glow-dot" style="top: 30%; left: 45%;"></div>
+                    <div class="glow-dot" style="top: 60%; left: 80%;"></div>
+                    <div class="glow-dot" style="top: 50%; left: 55%; animation-delay: 1s;"></div>
+                    <div class="glow-dot" style="top: 20%; left: 70%; animation-delay: 0.5s;"></div>
+                </div>
+                <ul class="stat-list">
+                    <li class="stat-item">
+                        <span class="stat-label">Kilómetros totales</span>
+                        <span class="stat-value">42,890 KM</span>
+                    </li>
+                    <li class="stat-item">
+                        <span class="stat-label">Corredores activos</span>
+                        <span class="stat-value">12,432</span>
+                    </li>
+                    <li class="stat-item">
+                        <span class="stat-label">Ritmo medio global</span>
+                        <span class="stat-value">5:12 /km</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Widget Derecho -->
+            <div class="glass-widget">
+                <h3 class="widget-title">ÚNETE AL DESAFÍO SEMANAL</h3>
+                <div class="avatar-group">
+                    <div class="avatar" style="background: #e91e63; z-index: 5;">A</div>
+                    <div class="avatar" style="background: #9c27b0; z-index: 4;">M</div>
+                    <div class="avatar" style="background: #2196f3; z-index: 3;">J</div>
+                    <div class="avatar" style="background: #ff9800; z-index: 2;">L</div>
+                    <div class="avatar" style="background: #4caf50; z-index: 1;">+</div>
+                </div>
+                <div class="progress-label">85% completado para el objetivo común</div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill"></div>
+                </div>
+                <button class="btn-sync">SINCRONIZAR MIS ZAPATILLAS</button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 0. Animación de Carga ---
+            const loader = document.getElementById('loader');
+            const progress = document.getElementById('runner-progress');
+            const counter = document.getElementById('distance-counter');
+            
+            let distance = 0;
+            const targetDistance = 42;
+            const duration = 1800; // 1.8 segundos
+            const intervalTime = 30;
+            const step = (targetDistance / (duration / intervalTime));
+
+            const loadingInterval = setInterval(() => {
+                distance += step;
+                if (distance >= targetDistance) {
+                    distance = targetDistance;
+                    clearInterval(loadingInterval);
+                    setTimeout(() => {
+                        loader.style.opacity = '0';
+                        loader.style.visibility = 'hidden';
+                        document.body.classList.add('loaded');
+                    }, 400);
+                }
+                counter.innerText = Math.floor(distance) + " km";
+                progress.style.width = (distance / targetDistance * 100) + "%";
+            }, intervalTime);
+
+            // --- 1. Sistema de Partículas ---
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            let mouse = { x: null, y: null, radius: 200 };
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            window.addEventListener('mousemove', (e) => { mouse.x = e.x; mouse.y = e.y; });
+            window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+
+            class Particle {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height;
+                    this.size = Math.random() * 2 + 0.5;
+                    this.baseX = this.x;
+                    this.baseY = this.y;
+                    this.alpha = Math.random() * 0.8 + 0.2;
+                }
+                draw() {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.closePath();
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = "white";
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+                update() {
+                    this.y -= 0.5;
+                    if (this.y < 0) {
+                        this.y = canvas.height;
+                        this.x = Math.random() * canvas.width;
+                    }
+                    if (mouse.x != null) {
+                        let dx = mouse.x - this.x;
+                        let dy = mouse.y - this.y;
+                        let distance = Math.sqrt(dx * dx + dy * dy);
+                        if (distance < mouse.radius) {
+                            let forceDirectionX = dx / distance;
+                            let forceDirectionY = dy / distance;
+                            let force = (mouse.radius - distance) / mouse.radius;
+                            this.x -= forceDirectionX * force * 3;
+                            this.y -= forceDirectionY * force * 3;
+                        }
+                    }
+                    if (this.x !== this.baseX) {
+                        let dx = this.baseX - this.x;
+                        this.x += dx/50;
+                    }
+                    this.draw();
+                }
+            }
+            function initParticles() {
+                particles = [];
+                let pCount = (canvas.width * canvas.height) / 8000;
+                for (let i = 0; i < pCount; i++) { particles.push(new Particle()); }
+            }
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < particles.length; i++) { particles[i].update(); }
+                requestAnimationFrame(animate);
+            }
+            initParticles();
+            animate();
+
+            // --- 2. Parallax 3D ---
+            const scene = document.getElementById('scene');
+            const shoe = document.getElementById('shoe');
+
+            scene.addEventListener('mousemove', (e) => {
+                const xAxis = (window.innerWidth / 2 - e.pageX) / 30;
+                const yAxis = (window.innerHeight / 2 - e.pageY) / 30;
+                const translateX = (e.pageX - window.innerWidth / 2) / 40;
+                const translateY = (e.pageY - window.innerHeight / 2) / 40;
+                shoe.style.transition = 'transform 0.1s ease-out';
+                shoe.style.transform = `translate3d(${translateX}px, ${translateY}px, 0) rotateY(${xAxis}deg) rotateX(${yAxis}deg)`;
+            });
+
+            scene.addEventListener('mouseleave', () => {
+                shoe.style.transition = 'transform 1s cubic-bezier(0.2, 0.8, 0.2, 1)';
+                shoe.style.transform = `translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg)`;
+            });
+        });
+    </script>
+</body>
+</html>
